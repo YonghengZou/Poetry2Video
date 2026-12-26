@@ -1,0 +1,6 @@
+node_modules/
+output/
+# 诗词内容（正文、分镜、音频）不进仓库，用 _template 起步
+poems/*
+!poems/_template/
+*.tmp

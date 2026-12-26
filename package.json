@@ -1,0 +1,18 @@
+{
+  "name": "poetry2video",
+  "version": "1.0.0",
+  "private": true,
+  "description": "古诗词视频确定性逐帧渲染管线 (1080p60)，core 引擎 + poems 内容库",
+  "scripts": {
+    "setup": "playwright install chromium",
+    "preview": "node core/server.js",
+    "export": "node core/export-frames.js",
+    "encode": "node core/encode.js",
+    "build": "node scripts/build.js"
+  },
+  "dependencies": {
+    "@fontsource/ma-shan-zheng": "^5.0.0",
+    "@fontsource/noto-serif-sc": "^5.0.0",
+    "playwright": "^1.50.0"
+  }
+}

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>诗词渲染</title>
+<link rel="stylesheet" href="node_modules/@fontsource/ma-shan-zheng/400.css">
+<link rel="stylesheet" href="node_modules/@fontsource/noto-serif-sc/400.css">
+<style>
+  html,body{margin:0;height:100%;background:#0d0c0b;color:#e8e0cf;font:14px/1.4 "Noto Serif SC",serif;overflow:hidden}
+  body{display:flex;flex-direction:column}
+  #wrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+  canvas{max-width:100%;max-height:100%}
+  #ui{padding:10px 16px;display:flex;flex-direction:column;gap:8px;background:#171513}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  #seek{flex:1;accent-color:#b3261b}
+  button{background:#26221e;color:inherit;border:1px solid #453d33;border-radius:4px;padding:4px 10px;cursor:pointer;font:inherit}
+  button.on{background:#b3261b;border-color:#b3261b}
+  body.headless #ui{display:none}
+  body.headless canvas{max-width:none;max-height:none}
+  body.headless #wrap{display:block}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="stage"></canvas></div>
+<div id="ui">
+  <div class="row"><button id="play">播放</button><input id="seek" type="range" min="0" value="0" step="1"><span id="info"></span></div>
+  <div class="row" id="shots"></div>
+</div>
+<script>
+(async () => {
+  const q = new URLSearchParams(location.search);
+  const headless = q.get("headless") === "1" || navigator.webdriver;
+  if (headless) document.body.classList.add("headless");
+
+  const poem = q.get("poem");
+  if (!poem) { document.body.textContent = "缺少 ?poem= 参数（poems/ 下的目录名）"; return; }
+  if (!/^[\w-]+$/.test(poem)) { document.body.textContent = "非法的 poem 参数"; return; }
+  window.POEM_ID = poem;
+  const load = (src) => new Promise((ok, bad) => {
+    const s = document.createElement("script");
+    s.src = src; s.onload = ok; s.onerror = () => bad(new Error("加载失败: " + src));
+    document.head.appendChild(s);
+  });
+  await load(`poems/${poem}/poem.js`);
+  await load(`poems/${poem}/storyboard.js`);
+  await load("core/renderer-engine.js");
+  document.title = STORYBOARD.title || document.title;
+
+  await window.engineReady;
+  if (headless) { window.renderFrame(0); window.READY = true; return; }
+
+  const { fps, totalFrames } = window.VIDEO;
+  const $ = (id) => document.getElementById(id);
+  const seek = $("seek"), play = $("play"), info = $("info");
+  seek.max = totalFrames - 1;
+  let frame = Number(q.get("frame")) || 0, playing = false, t0 = 0, f0 = 0;
+  const shots = STORYBOARD.scenes.map((s, i) => {
+    const b = document.createElement("button");
+    b.textContent = `${i + 1} · ${s.startSec}–${s.startSec + s.durationSec}s`;
+    b.onclick = () => go(s.startSec * fps + fps * Math.min(6, s.durationSec - 1), true);
+    $("shots").appendChild(b); return b;
+  });
+  const ratio = document.createElement("button");
+  ratio.textContent = VIDEO.width > VIDEO.height ? "切换 9:16" : "切换 16:9";
+  ratio.onclick = () => { q.set("ratio", VIDEO.width > VIDEO.height ? "9:16" : "16:9"); q.set("frame", frame); location.search = q; };
+  $("shots").appendChild(ratio);
+
+  function show(f) {
+    frame = renderFrame(f); seek.value = frame;
+    const t = frame / fps;
+    info.textContent = `帧 ${frame}/${totalFrames - 1} · ${t.toFixed(2)}s`;
+    STORYBOARD.scenes.forEach((s, i) => shots[i].classList.toggle("on", t >= s.startSec && t < s.startSec + s.durationSec));
+  }
+  function setPlaying(v) { playing = v; play.textContent = v ? "暂停" : "播放"; t0 = 0; if (v) requestAnimationFrame(tick); }
+  function go(f, stop) { if (stop) setPlaying(false); show(f); }
+  /* 仅预览使用时钟，且只用于“选第几帧”；画面本身只取决于帧号 */
+  function tick(now) {
+    if (!playing) return;
+    if (!t0) { t0 = now; f0 = frame; }
+    show((f0 + Math.floor(((now - t0) / 1000) * fps)) % totalFrames);
+    requestAnimationFrame(tick);
+  }
+  play.onclick = () => setPlaying(!playing);
+  seek.oninput = () => go(Number(seek.value), true);
+  addEventListener("keydown", (e) => {
+    if (e.code === "Space") { e.preventDefault(); setPlaying(!playing); }
+    if (e.code === "ArrowRight") go(frame + (e.shiftKey ? fps : 1), true);
+    if (e.code === "ArrowLeft") go(frame - (e.shiftKey ? fps : 1), true);
+  });
+  show(frame);
+})().catch((e) => { document.body.textContent = e.message || String(e); if (window.READY !== true) window.READY_FAIL = e.message; });
+</script>
+</body>
+</html>
