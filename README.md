@@ -2,6 +2,8 @@
 
 core 公共引擎 + poems 诗词内容库，每新增一首诗只需在 `poems/` 下建一个目录。
 
+> 本仓库只含渲染引擎与模板；诗词正文、分镜、配音、BGM 与成片均为本地内容，不在仓库中（见 `.gitignore`）。
+
 ## 目录
 ```
 ├─ package.json              全局依赖（Playwright、字体只装一份）
@@ -77,3 +79,6 @@ node scripts/build.js <poem-id> [--ratio 16:9|9:16] [--workers N] [--fresh]
 - 成片偏大主要来自胶片颗粒：调低 `core/renderer-engine.js` 中的 `0.075` / `0.2`，或用 `-crf 18`。
 - 朗读与画面对齐：按录音修改各分镜 `startSec` / `durationSec`，同时改 `totalSec`。
 - 逐帧一致性指同一机器、同一 Chromium 版本；跨系统的抗锯齿可能有细微差别。
+
+## License
+[MIT](LICENSE)。仅覆盖本仓库代码；诗词文本、音频素材的版权另行确认。
